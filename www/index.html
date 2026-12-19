@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Smriti - স্মৃতি</title>
+<style>
+:root{--g:rgba(255,255,255,.18);--gd:rgba(15,23,42,.45);--b:rgba(255,255,255,.35);--a:#dce8cf;--at:#1f2e1d;--blur:8px;--cols:3}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{font-family:system-ui,sans-serif;color:#fff;min-height:100vh;background:#3d7cb8;overflow-x:hidden}
+#bg{position:fixed;inset:0;z-index:-2;background:radial-gradient(circle at 50% 38%,#fff 0 18%,transparent 42%),linear-gradient(180deg,#4b8bd0 0%,#80b2de 46%,#5f863b 48%,#3c5f28 100%);background-size:cover;background-position:center}
+#ov{position:fixed;inset:0;z-index:-1;background:rgba(15,23,42,.15);backdrop-filter:blur(var(--blur));-webkit-backdrop-filter:blur(var(--blur))}
+header{position:sticky;top:0;z-index:20;padding:12px 12px 6px}
+.sb{display:flex;align-items:center;gap:8px;background:var(--g);border:1px solid var(--b);border-radius:999px;padding:9px 14px;backdrop-filter:blur(14px)}
+.sb input{flex:1;background:0;border:0;outline:0;color:#fff;font-size:14px}
+.sb input::placeholder{color:rgba(255,255,255,.85)}
+.ib{background:0;border:0;color:#fff;font-size:18px;cursor:pointer}
+.pills{display:flex;gap:8px;overflow-x:auto;padding:8px 2px 2px;scrollbar-width:none}
+.pill{flex:0 0 auto;padding:6px 14px;border-radius:999px;border:1px solid var(--b);background:var(--g);color:#fff;font-size:13px;cursor:pointer}
+.pill.on{background:var(--a);color:var(--at);border-color:var(--a);font-weight:600}
+main{padding:4px 12px 92px}
+.dh{display:inline-flex;margin:10px 0 8px;padding:5px 12px;border-radius:10px;background:var(--g);border:1px solid var(--b);font-size:13px;font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(var(--cols),1fr);gap:6px}
+.tile{position:relative;aspect-ratio:1;border-radius:12px;overflow:hidden;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25)}
+.tile img,.tile video{width:100%;height:100%;object-fit:cover;display:block}
+.bdg{position:absolute;top:5px;left:5px;background:rgba(0,0,0,.6);padding:2px 6px;border-radius:6px;font-size:10px}
+.fav{position:absolute;top:5px;right:5px;font-size:13px}
+.ag{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:8px}
+.ac,.card{background:var(--gd);border:1px solid var(--b);border-radius:14px;padding:14px;margin-top:8px;backdrop-filter:blur(12px)}
+.sr{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid rgba(255,255,255,.12);font-size:14px}
+.sr:last-child{border:0}
+.btn{background:var(--a);color:var(--at);border:0;border-radius:10px;padding:6px 12px;font-weight:600;cursor:pointer}
+.bo{background:var(--g);color:#fff;border:1px solid var(--b);border-radius:10px;padding:6px 12px;cursor:pointer}
+.bd{background:#dc2626;color:#fff;border:0;border-radius:10px;padding:6px 12px;font-weight:600;cursor:pointer}
+.emp{text-align:center;padding:42px 16px;background:var(--g);border:1px dashed var(--b);border-radius:16px;margin-top:14px;font-size:14px}
+#fab{position:fixed;right:16px;bottom:80px;z-index:30;width:54px;height:54px;border-radius:16px;background:var(--a);color:var(--at);border:1px solid #fff;font-size:20px;font-weight:700;box-shadow:0 6px 20px rgba(0,0,0,.3)}
+nav{position:fixed;bottom:0;left:0;right:0;z-index:25;display:flex;justify-content:space-around;padding:9px 4px 13px;background:rgba(20,30,25,.48);border-top:1px solid var(--b);backdrop-filter:blur(16px)}
+.ni{display:flex;flex-direction:column;align-items:center;gap:2px;background:0;border:0;color:rgba(255,255,255,.78);font-size:11px}
+.ni.on{color:#fff;font-weight:700}
+#vw{position:fixed;inset:0;z-index:99;background:rgba(5,10,15,.96);display:none;flex-direction:column}
+#vw.open{display:flex}
+.vt{display:flex;justify-content:space-between;align-items:center;padding:12px}
+.vs{flex:1;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:8px}
+.vs img,.vs video{max-width:100%;max-height:100%;border-radius:8px;transition:.2s}
+.vb{display:flex;justify-content:space-around;flex-wrap:wrap;gap:6px;padding:12px 8px 18px;background:rgba(255,255,255,.08)}
+.hide{display:none!important}
+</style>
+</head>
+<body>
+<div id="bg"></div>
+<div id="ov"></div>
+
+<header>
+  <div class="sb">
+    <span>🔍</span>
+    <input id="q" placeholder="Search photos, notes...">
+    <button class="ib" id="lq">🌐</button>
+    <button class="ib" id="vq">🔒</button>
+  </div>
+  <div class="pills" id="pb"></div>
+</header>
+
+<main id="out"></main>
+
+<button id="fab">📷+</button>
+<input id="fi" type="file" accept="image/*,video/*" multiple class="hide">
+<input id="wi" type="file" accept="image/*" class="hide">
+
+<nav>
+  <button class="ni on" data-t="photos">🖼️<span data-i="photos">Photos</span></button>
+  <button class="ni" data-t="albums">📁<span data-i="albums">Albums</span></button>
+  <button class="ni" data-t="vault">🔒<span data-i="vault">Vault</span></button>
+  <button class="ni" data-t="settings">⚙️<span data-i="settings">Settings</span></button>
+</nav>
+
+<div id="vw">
+  <div class="vt">
+    <button class="bo" id="cv">✕</button>
+    <span id="vti" style="font-size:12px"></span>
+    <button class="bo" id="ib">ℹ️</button>
+  </div>
+  <div class="vs" id="vst"></div>
+  <div class="vb">
+    <button class="bo" id="fb">❤️</button>
+    <button class="bo" id="zb">🔎</button>
+    <button class="bo" id="nb">📝</button>
+    <button class="bo" id="mv">🔒</button>
+    <button class="bd" id="db">🗑️</button>
+  </div>
+</div>
+<script>
+const L={
+  en:{photos:"Photos",albums:"Albums",vault:"Vault",settings:"Settings",all:"All Photos",fav:"Favorites",vid:"Videos",scr:"Screenshots",bin:"Recycle Bin",ph:"Search photos, notes...",emp:"No items. Tap <b>📷+</b> to add.",wall:"Wallpaper",blur:"Blur",cols:"Grid",lang:"Language",bak:"Backup JSON",pin:"Change PIN",res:"Restore",del:"Delete Permanently"},
+  as:{photos:"ফটো",albums:"এলবাম",vault:"ভল্ট",settings:"ছেটিংছ",all:"সকলো ফটো",fav:"পছন্দৰ",vid:"ভিডিঅ’",scr:"স্ক্ৰীণশ্বট",bin:"ৰাইচাইকল বিন",ph:"ফটো, নোট বিচাৰক...",emp:"ফটো নাই। <b>📷+</b> ত টেপ কৰক।",wall:"বেকগ্ৰাউণ্ড",blur:"Blur",cols:"গ্ৰিড",lang:"ভাষা",bak:"বেকআপ JSON",pin:"PIN সলনি",res:"ঘূৰাই আনক",del:"চিৰদিনৰ বাবে ডিলিট"}
+};
+let db,S={lang:localStorage.getItem("sl")||"as",tab:"photos",flt:"all",alb:null,cols:+localStorage.getItem("sc")||3,blur:+localStorage.getItem("sb")||8,pin:localStorage.getItem("sp")||"1234",unl:false,items:[],cur:null,z:false};
+const t=k=>L[S.lang][k]||k;
+
+function oDB(){return new Promise(r=>{const x=indexedDB.open("smriti_db",1);x.onupgradeneeded=e=>e.target.result.createObjectStore("m",{keyPath:"id"});x.onsuccess=e=>{db=e.target.result;r()}})}
+function gAll(){return new Promise(r=>{const x=db.transaction("m").objectStore("m").getAll();x.onsuccess=()=>{S.items=(x.result||[]).sort((a,b)=>b.dt-a.dt);r()}})}
+function put(i){return new Promise(r=>{const x=db.transaction("m","readwrite");x.objectStore("m").put(i);x.oncomplete=r})}
+function delDB(id){return new Promise(r=>{const x=db.transaction("m","readwrite");x.objectStore("m").delete(id);x.oncomplete=r})}
+function det(n,v){n=n.toLowerCase();if(v)return"Videos";if(n.includes("screen"))return"Screenshots";if(n.includes("whatsapp")||n.includes("wa"))return"WhatsApp";if(n.includes("insta"))return"Instagram";if(n.includes("fb"))return"Facebook";if(n.includes("img_")||n.includes("dsc"))return"Camera";return"Downloads"}
+
+function appCSS(){
+  document.documentElement.style.setProperty("--blur",S.blur+"px");
+  document.documentElement.style.setProperty("--cols",S.cols);
+  const w=localStorage.getItem("sw");
+  document.getElementById("bg").style.backgroundImage=w?`url(${w})`:"";
+  document.getElementById("q").placeholder=t("ph");
+  document.querySelectorAll("[data-i]").forEach(e=>e.textContent=t(e.dataset.i));
+}
+function gHTML(list,tr=false){
+  if(!list.length)return`<div class="emp">${t("emp")}</div>`;
+  const g={};list.forEach(i=>{const k=new Date(i.dt).toDateString();(g[k]=g[k]||[]).push(i)});
+  return Object.entries(g).map(([d,a])=>`<div class="dh">${d} (${a.length})</div><div class="grid">${a.map(i=>{const u=URL.createObjectURL(i.blob);return`<div class="tile" onclick="openV('${i.id}',${tr})">${i.vid?`<video src="${u}" muted playsinline></video><span class="bdg">🎥</span>`:`<img src="${u}" loading="lazy">`}${i.fav?`<span class="fav">❤️</span>`:""}</div>`}).join("")}</div>`).join("");
+}
+function render(){
+  appCSS();
+  document.querySelectorAll(".ni").forEach(b=>b.classList.toggle("on",b.dataset.t===S.tab));
+  const pb=document.getElementById("pb"),out=document.getElementById("out"),q=document.getElementById("q").value.trim().toLowerCase();
+  pb.innerHTML=S.tab==="photos"?[["all","all"],["fav","fav"],["vid","vid"],["scr","scr"]].map(([k,l])=>`<button class="pill ${S.flt===k?"on":""}" onclick="S.flt='${k}';render()">${t(l)}</button>`).join(""):"";
+  if(S.tab==="photos"){
+    let a=S.items.filter(i=>!i.tr&&!i.vt);
+    if(S.flt==="all")a=a.filter(i=>!i.vid&&i.fld!=="Screenshots");
+    else if(S.flt==="fav")a=a.filter(i=>i.fav);
+    else if(S.flt==="vid")a=a.filter(i=>i.vid);
+    else if(S.flt==="scr")a=a.filter(i=>i.fld==="Screenshots");
+    if(q)a=a.filter(i=>(i.nm+i.fld+(i.nt||"")).toLowerCase().includes(q));
+    out.innerHTML=gHTML(a);
+  }else if(S.tab==="albums"){
+    if(S.alb==="__bin__"){out.innerHTML=`<button class="bo" onclick="S.alb=null;render()">←</button> ${t("bin")}`+gHTML(S.items.filter(i=>i.tr),true);return}
+    if(S.alb){out.innerHTML=`<button class="bo" onclick="S.alb=null;render()">←</button> ${S.alb}`+gHTML(S.items.filter(i=>!i.tr&&!i.vt&&i.fld===S.alb));return}
+    const c={};S.items.filter(i=>!i.tr&&!i.vt).forEach(i=>c[i.fld]=(c[i.fld]||0)+1);
+    const tc=S.items.filter(i=>i.tr).length;
+    out.innerHTML=`<div class="ag">${Object.entries(c).map(([n,k])=>`<div class="ac" onclick="S.alb='${n}';render()"><h4>📁 ${n}</h4><small>${k}</small></div>`).join("")}<div class="ac" onclick="S.alb='__bin__';render()"><h4>🗑️ ${t("bin")}</h4><small>${tc}</small></div></div>`;
+  }else if(S.tab==="vault"){
+    if(!S.unl){out.innerHTML=`<div class="card" style="text-align:center"><h3>🔒 ${t("vault")}</h3><p style="font-size:12px;margin:8px">Default PIN: 1234</p><input id="pi" type="password" inputmode="numeric" style="padding:8px;border-radius:8px;width:120px;text-align:center"><br><br><button class="btn" onclick="unlV()">Unlock</button></div>`;return}
+    out.innerHTML=`<button class="bo" onclick="S.unl=false;render()">Lock 🔒</button>`+gHTML(S.items.filter(i=>i.vt&&!i.tr));
+  }else{
+    out.innerHTML=`<div class="card">
+      <div class="sr"><span>🌐 ${t("lang")}</span><button class="btn" onclick="tLang()">${S.lang==="as"?"অসমীয়া/EN":"EN/অসমীয়া"}</button></div>
+      <div class="sr"><span>🖼️ ${t("wall")}</span><div><button class="btn" onclick="wi.click()">Pick</button> <button class="bo" onclick="localStorage.removeItem('sw');render()">Reset</button></div></div>
+      <div class="sr"><span>✨ ${t("blur")}</span><input type="range" min="0" max="24" value="${S.blur}" oninput="S.blur=this.value;localStorage.setItem('sb',this.value);appCSS()"></div>
+      <div class="sr"><span>▦ ${t("cols")}</span><select onchange="S.cols=+this.value;localStorage.setItem('sc',this.value);appCSS()"><option ${S.cols==2?"selected":""}>2</option><option ${S.cols==3?"selected":""}>3</option><option ${S.cols==4?"selected":""}>4</option></select></div>
+      <div class="sr"><span>🔑 ${t("pin")}</span><button class="bo" onclick="cPin()">Edit</button></div>
+      <div class="sr"><span>💾 ${t("bak")}</span><button class="bo" onclick="bak()">Export</button></div>
+    </div>`;
+  }
+}
+  function tLang(){S.lang=S.lang==="as"?"en":"as";localStorage.setItem("sl",S.lang);render()}
+function unlV(){if(document.getElementById("pi").value===S.pin){S.unl=true;render()}else alert("Wrong PIN!")}
+function cPin(){const p=prompt("New 4-digit PIN:");if(p&&p.length>=4){S.pin=p;localStorage.setItem("sp",p);alert("Saved!")}}
+function bak(){const m=S.items.map(({blob,...r})=>r),a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(m,null,2)]));a.download="smriti-backup.json";a.click()}
+
+function openV(id,tr){
+  const i=S.items.find(x=>x.id===id);if(!i)return;S.cur=i;S.z=false;
+  const u=URL.createObjectURL(i.blob);
+  document.getElementById("vti").textContent=i.fld+" • "+i.nm;
+  document.getElementById("vst").innerHTML=i.vid?`<video src="${u}" controls autoplay></video>`:`<img id="vi" src="${u}">`;
+  document.getElementById("db").textContent=tr?"❌ "+t("del"):"🗑️";
+  document.getElementById("mv").textContent=tr?"↩️ "+t("res"):(i.vt?"🔓":"🔒");
+  document.getElementById("vw").classList.add("open");
+}
+cv.onclick=()=>vw.classList.remove("open");
+fb.onclick=async()=>{S.cur.fav=!S.cur.fav;await put(S.cur);render()};
+zb.onclick=()=>{const m=document.getElementById("vi");if(!m)return;S.z=!S.z;m.style.transform=S.z?"scale(2)":"scale(1)"};
+nb.onclick=async()=>{const n=prompt("Note:",S.cur.nt||"");if(n!==null){S.cur.nt=n;await put(S.cur)}};
+ib.onclick=()=>alert(`Name: ${S.cur.nm}\nFolder: ${S.cur.fld}\nSize: ${(S.cur.sz/1024).toFixed(1)} KB\nNote: ${S.cur.nt||"-"}`);
+mv.onclick=async()=>{if(S.cur.tr)S.cur.tr=false;else S.cur.vt=!S.cur.vt;await put(S.cur);vw.classList.remove("open");render()};
+db.onclick=async()=>{
+  if(S.cur.tr){if(confirm(t("del")+"?")){await delDB(S.cur.id);S.items=S.items.filter(x=>x.id!==S.cur.id)}}
+  else{S.cur.tr=true;await put(S.cur)}
+  vw.classList.remove("open");render();
+};
+fab.onclick=()=>fi.click();
+fi.onchange=async e=>{
+  for(const f of e.target.files){
+    const v=f.type.startsWith("video/"),it={id:Date.now()+Math.random().toString(36).slice(2,6),nm:f.name,vid:v,fld:det(f.name,v),sz:f.size,dt:f.lastModified||Date.now(),fav:false,vt:false,tr:false,nt:"",blob:f};
+    await put(it);S.items.unshift(it);
+  }
+  e.target.value="";render();
+};
+wi.onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{localStorage.setItem("sw",r.result);render()};r.readAsDataURL(f)};
+q.oninput=render;lq.onclick=tLang;vq.onclick=()=>{S.tab="vault";render()};
+document.querySelectorAll(".ni").forEach(b=>b.onclick=()=>{S.tab=b.dataset.t;S.alb=null;render()});
+oDB().then(gAll).then(render);
+</script>
+</body>
+</html>
