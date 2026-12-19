@@ -1,9 +1,10 @@
 {
   "appId": "com.smriti.gallery",
-  "appName": "Smriti",
+  "appName": "Smriti Gallery",
   "webDir": "www",
   "bundledWebRuntime": false,
   "server": {
+    "url": "https://dekaamarjyoti734-ctrl.github.io/smriti-gallery/www/",
     "androidScheme": "https"
   }
 }
