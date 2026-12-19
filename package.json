@@ -1,0 +1,15 @@
+{
+  "name": "smriti-gallery",
+  "version": "1.0.0",
+  "description": "Smriti (স্মৃতি) - Bilingual Glassmorphic Gallery App",
+  "scripts": {
+    "build": "echo 'Ready'"
+  },
+  "dependencies": {
+    "@capacitor/core": "^6.0.0",
+    "@capacitor/android": "^6.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.0.0"
+  }
+}
