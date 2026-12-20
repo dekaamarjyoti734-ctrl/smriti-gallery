@@ -174,7 +174,18 @@
   <input type="file" id="resizeInput" accept="image/*" class="hidden" onchange="handleQuickResize(this.files[0])" />
 
   <nav class="bottom-nav" id="bottomNav"></nav>
-
+  <div id="pinModal" class="modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.65);z-index:9999;align-items:center;justify-content:center;padding:16px;">
+    <div class="card glass" style="width:100%;max-width:320px;padding:18px;text-align:center;">
+      <div id="pinModalTitle" style="font-weight:700;margin-bottom:12px;">PIN দিয়ক</div>
+      <input id="pinModalInput" type="password" inputmode="numeric" maxlength="8" placeholder="••••" autocomplete="off"
+        style="width:100%;padding:12px;border-radius:12px;border:1px solid rgba(255,255,255,0.35);background:rgba(255,255,255,0.18);color:#fff;font-size:22px;letter-spacing:8px;text-align:center;outline:none;margin-bottom:12px;" />
+      <div style="display:flex;gap:8px;justify-content:center;">
+        <button class="btn btn-glass" onclick="closePinModal(null)">বাতিল</button>
+        <button class="btn" onclick="submitPinModal()">ঠিক আছে</button>
+      </div>
+    </div>
+  </div>
+  
   <div class="modal" id="viewerModal">
     <div class="modal-top">
       <button class="btn btn-glass" onclick="closeViewer()">✕</button>
@@ -227,17 +238,42 @@
       "linear-gradient(180deg, #0f172a 0%, #334155 50%, #0f766e 100%)"
     ];
 
-    let state = JSON.parse(localStorage.getItem("smriti_v4") || "null") || {
-      lang: "as", blur: 14, wallIdx: 0, customWall: "", cols: 3, pin: "1234",
-      hiddenFolders: [], intruderLogs: [], tab: "photos", pill: "all",
-      activeFolder: null, selectMode: false, selectedIds: [], items: []
-    };
+        function loadState() {
+      const defaults = {
+        lang: "as", blur: 14, wallIdx: 0, customWall: "", cols: 3, pin: "1234",
+        hiddenFolders: [], intruderLogs: [], tab: "photos", pill: "all",
+        activeFolder: null, selectMode: false, selectedIds: [], items: []
+      };
+      try {
+        const v4 = JSON.parse(localStorage.getItem("smriti_v4") || "null");
+        const v3 = JSON.parse(localStorage.getItem("smriti_v3") || "null");
+        const merged = { ...defaults, ...(v3 || {}), ...(v4 || {}) };
+        if (v3 && Array.isArray(v3.items) && (!v4 || !v4.items || !v4.items.length)) {
+          merged.items = v3.items;
+        }
+        if (v3 && v3.pin && (!v4 || v4.pin === "1234")) {
+          merged.pin = String(v3.pin);
+        }
+        merged.pin = String(merged.pin || "1234");
+        return merged;
+      } catch (e) {
+        return defaults;
+      }
+    }
 
+    let state = loadState();
     let vaultUnlocked = false, viewerList = [], viewerIdx = 0, slideTimer = null, editorOpen = false;
     let ed = { b: 100, c: 100, s: 100, sep: 0, blur: 0, flipX: 1, text: "" };
 
     function t(k) { return (I18N[state.lang] || I18N.as)[k] || k; }
-    function saveState() { try { localStorage.setItem("smriti_v4", JSON.stringify(state)); } catch (e) {} }
+    function saveState() {
+      try {
+        localStorage.setItem("smriti_v4", JSON.stringify(state));
+      } catch (e) {
+        alert("ষ্ট’ৰেজ ভৰ্তি হৈছে! সলনিবোৰ চেভ কৰিব পৰা নগ’ল। ডাঙৰ ফাইল আঁতৰাই চেষ্টা কৰক।");
+      }
+    }
+      
     function applyTheme() {
       document.documentElement.style.setProperty("--blur", state.blur + "px");
       document.documentElement.style.setProperty("--cols", state.cols);
@@ -304,7 +340,15 @@
       ).join("");
     }
 
+        function lockVault() {
+      if (vaultUnlocked) {
+        vaultUnlocked = false;
+        if (state.activeFolder === "__VAULT__") state.activeFolder = null;
+      }
+    }
+
     function setTab(tab) {
+      if (state.activeFolder === "__VAULT__") lockVault();
       if (tab === "search") {
         state.tab = "photos"; render();
         document.getElementById("searchInput").focus();
@@ -314,9 +358,18 @@
     }
 
     function setPill(pill) {
+      if (state.activeFolder === "__VAULT__") lockVault();
       if (pill === "albums" || pill === "folders") { state.tab = "albums"; state.activeFolder = null; render(); return; }
       state.tab = "photos"; state.pill = pill; state.activeFolder = null; render();
     }
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        lockVault();
+        render();
+      }
+    });
+      
 
     function toggleSelectMode() { state.selectMode = !state.selectMode; state.selectedIds = []; render(); }
     function updateBatchBar() {
@@ -374,21 +427,25 @@
         </div>
       `).join("");
     }
-
     function openFolder(name) {
       if (name === "__VAULT__" && !vaultUnlocked) {
-        const pin = prompt(t("enterPin"));
-        if (pin !== state.pin) {
-          state.intruderLogs.unshift({ time: new Date().toLocaleString() });
-          saveState();
-          alert(t("wrongPin"));
-          return;
-        }
-        vaultUnlocked = true;
+        askPin("Private Folder PIN:", (pin) => {
+          if (pin === null) return;
+          if (pin === String(state.pin)) {
+            vaultUnlocked = true;
+            state.activeFolder = "__VAULT__";
+            render();
+          } else {
+            state.intruderLogs.unshift({ time: new Date().toLocaleString() });
+            saveState();
+            alert(t("wrongPin"));
+          }
+        });
+        return;
       }
       state.activeFolder = name; render();
     }
-
+    
     function toggleHideFolder(f) {
       const idx = state.hiddenFolders.indexOf(f);
       if (idx > -1) state.hiddenFolders.splice(idx, 1); else state.hiddenFolders.push(f);
@@ -535,7 +592,47 @@
     function setBlur(v) { state.blur = v; saveState(); applyTheme(); }
     function cycleCols() { state.cols = state.cols === 2 ? 3 : state.cols === 3 ? 4 : 2; saveState(); applyTheme(); }
     function cycleWall() { state.customWall = ""; state.wallIdx = (state.wallIdx + 1) % WALLS.length; saveState(); applyTheme(); }
-    function changePin() { const p = prompt("নতুন ৪-অংকৰ PIN দিয়ক:"); if (p && p.length >= 4) { state.pin = p; saveState(); alert("PIN সলনি হ’ল!"); } }
+        
+          let _pinCallback = null;
+    function askPin(title, cb) {
+      _pinCallback = cb;
+      document.getElementById("pinModalTitle").textContent = title;
+      const inp = document.getElementById("pinModalInput");
+      inp.value = "";
+      document.getElementById("pinModal").style.display = "flex";
+      setTimeout(() => inp.focus(), 50);
+    }
+    function closePinModal(val) {
+      document.getElementById("pinModal").style.display = "none";
+      document.getElementById("pinModalInput").value = "";
+      const cb = _pinCallback; _pinCallback = null;
+      if (cb) cb(val);
+    }
+    function submitPinModal() {
+      const val = document.getElementById("pinModalInput").value.trim();
+      closePinModal(val);
+    }
+
+    function changePin() {
+      askPin("বৰ্তমানৰ PIN দিয়ক:", (oldPin) => {
+        if (oldPin === null) return;
+        if (oldPin !== String(state.pin)) {
+          alert("বৰ্তমানৰ PIN ভুল হৈছে!");
+          return;
+        }
+        askPin("নতুন ৪-অংকৰ PIN দিয়ক:", (p) => {
+          if (p && p.length >= 4) {
+            state.pin = p;
+            saveState();
+            lockVault();
+            alert("PIN সফলভাৱে চেভ হ’ল! Private Folder এতিয়া লক হৈ গৈছে।");
+          } else if (p !== null) {
+            alert("PIN কমেও ৪-অংকৰ হ’ব লাগিব।");
+          }
+        });
+      });
+    }
+      
     function exportBackup() {
       const a = document.createElement("a");
       a.href = URL.createObjectURL(new Blob([JSON.stringify(state)], { type: "application/json" }));
@@ -576,7 +673,10 @@
       if (state.tab === "tools") { main.innerHTML = renderTools(); return; }
       if (state.tab === "albums" && !state.activeFolder) { main.innerHTML = renderAlbums(); return; }
       viewerList = getFilteredList();
-      const backBtn = state.activeFolder ? `<button class="btn btn-glass" style="margin-bottom:8px;" onclick="state.activeFolder=null;render();">← Back</button>` : "";
+            const backBtn = state.activeFolder
+        ? `<button class="btn btn-glass" style="margin-bottom:8px;" onclick="if(state.activeFolder==='__VAULT__')lockVault();state.activeFolder=null;render();">← Back</button>`
+        : "";
+      
       main.innerHTML = backBtn + renderGrid(viewerList);
     }
 
