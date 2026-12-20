@@ -775,39 +775,28 @@
     }
 
     render();
-          async function autoSyncGallery() {
+          
+               async function autoSyncGallery() {
       try {
         const cap = window.Capacitor;
-        if (!cap || !cap.Plugins || !cap.Plugins.Media) return;
-        const Media = cap.Plugins.Media;
-        const res = await Media.getMedias({
-          quantity: 50,
-          types: "all",
-          sort: "creationDate"
-        });
+        if (!cap || !cap.Plugins || !cap.Plugins.NativeGallery) return;
+        const res = await cap.Plugins.NativeGallery.getAllMedia({ limit: 120 });
         if (!res || !res.medias || !res.medias.length) return;
         let added = 0;
         const existingIds = new Set(state.items.map(i => i.id));
-        res.medias.forEach((m, idx) => {
-          const id = "gal_" + (m.identifier || m.path || idx);
+        res.medias.forEach((m) => {
+          const id = "gal_" + m.id;
           if (existingIds.has(id)) return;
-          const isVideo = (m.type || "").toLowerCase().includes("video");
-          let src = "";
-          if (m.path && cap.convertFileSrc) {
-            src = cap.convertFileSrc(m.path);
-          } else if (m.data) {
-            src = (isVideo ? "data:video/mp4;base64," : "data:image/jpeg;base64,") + m.data;
-          }
-          if (!src) return;
+          const src = cap.convertFileSrc ? cap.convertFileSrc(m.path) : ("file://" + m.path);
           state.items.push({
             id,
-            name: (m.name || ("Media_" + (idx + 1))),
-            type: isVideo ? "video" : "photo",
+            name: m.name || "Media",
+            type: m.type === "video" ? "video" : "photo",
             src,
-            bytes: 0,
-            size: "",
-            folder: detectFolder(m.path || m.name || ""),
-            date: m.creationDate || new Date().toISOString(),
+            bytes: m.size || 0,
+            size: m.size ? ((m.size / 1024).toFixed(1) + " KB") : "",
+            folder: m.folder || detectFolder(m.path || m.name || ""),
+            date: m.timestamp ? new Date(m.timestamp).toISOString() : new Date().toISOString(),
             fav: false,
             vault: false,
             bin: false,
@@ -815,9 +804,13 @@
           });
           added++;
         });
-        if (added > 0) { saveState(); render(); }
+        if (added > 0) {
+          state.items.sort((a, b) => new Date(b.date) - new Date(a.date));
+          saveState();
+          render();
+        }
       } catch (err) {
-        console.log("Gallery sync error:", err);
+        console.log("NativeGallery error:", err);
       }
     }
     autoSyncGallery();
