@@ -19,7 +19,6 @@ jobs:
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
       - run: npm install
-      - run: npm install @capacitor-community/media@7
       - run: npm install -D @capacitor/assets
       - run: npx cap add android || true
       - run: |
@@ -27,7 +26,174 @@ jobs:
           if [ -f icon.png ]; then cp icon.png resources/icon.png; fi
           npx @capacitor/assets generate --android || true
       - run: |
-          sed -i 's|<application|<uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />\n    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />\n    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />\n    <application|' android/app/src/main/AndroidManifest.xml
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          grep -q "READ_MEDIA_IMAGES" "$MANIFEST" || sed -i 's|<application|<uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />\n    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />\n    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />\n    <application|' "$MANIFEST"
+      - run: |
+          PLUGIN_DIR="android/app/src/main/java/com/smriti/gallery"
+          mkdir -p "$PLUGIN_DIR"
+
+          cat << 'EOF' > "$PLUGIN_DIR/GalleryPlugin.java"
+          package com.smriti.gallery;
+
+          import android.Manifest;
+          import android.content.ContentResolver;
+          import android.database.Cursor;
+          import android.net.Uri;
+          import android.os.Build;
+          import android.provider.MediaStore;
+
+          import com.getcapacitor.JSArray;
+          import com.getcapacitor.JSObject;
+          import com.getcapacitor.PermissionState;
+          import com.getcapacitor.Plugin;
+          import com.getcapacitor.PluginCall;
+          import com.getcapacitor.PluginMethod;
+          import com.getcapacitor.annotation.CapacitorPlugin;
+          import com.getcapacitor.annotation.Permission;
+          import com.getcapacitor.annotation.PermissionCallback;
+
+          import java.util.ArrayList;
+          import java.util.Collections;
+          import java.util.List;
+
+          @CapacitorPlugin(
+              name = "NativeGallery",
+              permissions = {
+                  @Permission(
+                      alias = "mediaImages",
+                      strings = { Manifest.permission.READ_MEDIA_IMAGES }
+                  ),
+                  @Permission(
+                      alias = "mediaVideo",
+                      strings = { Manifest.permission.READ_MEDIA_VIDEO }
+                  ),
+                  @Permission(
+                      alias = "storage",
+                      strings = { Manifest.permission.READ_EXTERNAL_STORAGE }
+                  )
+              }
+          )
+          public class GalleryPlugin extends Plugin {
+
+              private boolean hasMediaPermissions() {
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                      return getPermissionState("mediaImages") == PermissionState.GRANTED
+                          && getPermissionState("mediaVideo") == PermissionState.GRANTED;
+                  } else {
+                      return getPermissionState("storage") == PermissionState.GRANTED;
+                  }
+              }
+
+              @PluginMethod
+              public void getAllMedia(PluginCall call) {
+                  if (!hasMediaPermissions()) {
+                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                          requestPermissionForAliases(new String[]{"mediaImages", "mediaVideo"}, call, "mediaPermCallback");
+                      } else {
+                          requestPermissionForAliases(new String[]{"storage"}, call, "mediaPermCallback");
+                      }
+                      return;
+                  }
+                  loadMedia(call);
+              }
+
+              @PermissionCallback
+              private void mediaPermCallback(PluginCall call) {
+                  if (hasMediaPermissions()) {
+                      loadMedia(call);
+                  } else {
+                      call.reject("Gallery permission denied");
+                  }
+              }
+
+              private void loadMedia(PluginCall call) {
+                  int limit = call.getInt("limit", 120);
+                  List<JSObject> items = new ArrayList<>();
+                  ContentResolver resolver = getContext().getContentResolver();
+
+                  queryUri(resolver, MediaStore.Images.Media.EXTERNAL_CONTENT_URI, "photo", items, limit);
+                  queryUri(resolver, MediaStore.Video.Media.EXTERNAL_CONTENT_URI, "video", items, limit);
+
+                  Collections.sort(items, (a, b) -> Long.compare(
+                      b.optLong("timestamp", 0),
+                      a.optLong("timestamp", 0)
+                  ));
+
+                  JSArray result = new JSArray();
+                  int count = Math.min(items.size(), limit);
+                  for (int i = 0; i < count; i++) {
+                      result.put(items.get(i));
+                  }
+
+                  JSObject ret = new JSObject();
+                  ret.put("medias", result);
+                  call.resolve(ret);
+              }
+
+              private void queryUri(ContentResolver resolver, Uri uri, String type, List<JSObject> out, int limit) {
+                  String[] projection = new String[] {
+                      MediaStore.MediaColumns._ID,
+                      MediaStore.MediaColumns.DISPLAY_NAME,
+                      MediaStore.MediaColumns.DATA,
+                      MediaStore.MediaColumns.SIZE,
+                      MediaStore.MediaColumns.DATE_ADDED,
+                      MediaStore.MediaColumns.BUCKET_DISPLAY_NAME
+                  };
+                  String sortOrder = MediaStore.MediaColumns.DATE_ADDED + " DESC";
+                  try (Cursor cursor = resolver.query(uri, projection, null, null, sortOrder)) {
+                      if (cursor == null) return;
+                      int idCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns._ID);
+                      int nameCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DISPLAY_NAME);
+                      int dataCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DATA);
+                      int sizeCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.SIZE);
+                      int dateCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DATE_ADDED);
+                      int bucketCol = cursor.getColumnIndex(MediaStore.MediaColumns.BUCKET_DISPLAY_NAME);
+
+                      int added = 0;
+                      while (cursor.moveToNext() && added < limit) {
+                          long id = cursor.getLong(idCol);
+                          String name = cursor.getString(nameCol);
+                          String path = cursor.getString(dataCol);
+                          long size = cursor.getLong(sizeCol);
+                          long dateSec = cursor.getLong(dateCol);
+                          String folder = (bucketCol >= 0 && cursor.getString(bucketCol) != null)
+                              ? cursor.getString(bucketCol)
+                              : "Camera";
+
+                          if (path == null || path.isEmpty()) continue;
+
+                          JSObject obj = new JSObject();
+                          obj.put("id", type + "_" + id);
+                          obj.put("name", name != null ? name : (type + "_" + id));
+                          obj.put("type", type);
+                          obj.put("path", path);
+                          obj.put("size", size);
+                          obj.put("timestamp", dateSec * 1000L);
+                          obj.put("folder", folder);
+                          out.add(obj);
+                          added++;
+                      }
+                  } catch (Exception e) {
+                      // Ignore query errors for inaccessible collections
+                  }
+              }
+          }
+          EOF
+
+          cat << 'EOF' > "$PLUGIN_DIR/MainActivity.java"
+          package com.smriti.gallery;
+
+          import android.os.Bundle;
+          import com.getcapacitor.BridgeActivity;
+
+          public class MainActivity extends BridgeActivity {
+              @Override
+              public void onCreate(Bundle savedInstanceState) {
+                  registerPlugin(GalleryPlugin.class);
+                  super.onCreate(savedInstanceState);
+              }
+          }
+          EOF
       - run: npx cap sync android
       - run: cd android && chmod +x gradlew && ./gradlew assembleDebug
       - uses: actions/upload-artifact@v4
